@@ -1,0 +1,13 @@
+{
+    "name": "scada/water-management",
+    "description": "Sistema de Controlo de Abastecimento de Agua",
+    "type": "project",
+    "require": {
+        "php": ">=8.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Scada\\": "src/"
+        }
+    }
+}

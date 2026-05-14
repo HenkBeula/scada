@@ -1,68 +1,217 @@
-<!doctype html>
-<html lang="en" class="h-100">
-  <head>
+<!DOCTYPE html>
+<html lang="pt" class="h-100">
+<head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Scada - Sistema de gestao de consumo de agua">
-    <meta name="author" content="Henk Beula, Mark Otto, Jacob Thornton, and Bootstrap contributors">
+    <meta name="description" content="SCADA - Sistema de Controlo de Abastecimento de Água">
     <link rel="icon" href="images/scada.png">
-    <title>SCADA - Home</title>
-
-    <!-- Bootstrap core CSS -->
-    <link href="css/bootstrap.min.css" rel="stylesheet">
-
+    <title>SCADA - Início</title>
     <style>
-      .bd-placeholder-img {
-        font-size: 1.125rem;
-        text-anchor: middle;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none; /*So, put this to support Internet explorer*/
-         user-select: none; /*Internet explorer doesnt support this*/
-      }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-      @media (min-width: 768px) {
-        .bd-placeholder-img-lg {
-          font-size: 3.5rem;
+        body {
+            font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+            background: linear-gradient(135deg, #07195B 0%, #00488d 60%, #0070cc 100%);
+            min-height: 100vh;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
         }
-      }
-    </style>
 
-    <!-- Custom styles-->
-    <link href="css/home.css" rel="stylesheet">
-  </head>
-<body class="d-flex h-100 text-center text-white bg-dark">
-  <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
-    <header class="mb-auto">
-      <div>
-        <a href="home.html">
-          <h3 class="float-md-start mb-0">SCADA</h3>
-        </a>
-        <nav class="nav nav-masthead justify-content-center float-md-end">
-          <a class="nav-link active" aria-current="page" href="home.html">Home</a>
-          <a class="nav-link" href="404.html">Contact</a>
-          <a class="nav-link" href="login.html">Login</a>
-          <a class="nav-link" href="signup.html">Signup</a>
-        </nav>
-      </div>
-    </header>
-    <style>
-    
+        /* Nav */
+        nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1.25rem 2rem;
+        }
+
+        .nav-brand {
+            font-size: 1.4rem;
+            font-weight: 900;
+            font-style: italic;
+            color: #fff;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .nav-brand img { width: 36px; height: 36px; object-fit: contain; }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .nav-link {
+            color: rgba(255,255,255,.8);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            padding: 0.4rem 0.9rem;
+            border-radius: 5px;
+            transition: background .2s, color .2s;
+        }
+        .nav-link:hover { background: rgba(255,255,255,.12); color: #fff; }
+
+        .nav-link--cta {
+            background: rgba(255,255,255,.18);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,.35);
+            font-weight: 700;
+        }
+        .nav-link--cta:hover { background: rgba(255,255,255,.28); }
+
+        /* Hero */
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem 2rem;
+            text-align: center;
+        }
+
+        .hero-logo { width: 90px; margin-bottom: 1.5rem; opacity: 0.95; }
+
+        h1 {
+            font-size: clamp(2rem, 5vw, 3.2rem);
+            font-weight: 900;
+            font-style: italic;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.5rem;
+        }
+
+        .hero-tagline {
+            font-size: 1rem;
+            opacity: 0.75;
+            margin-bottom: 2rem;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .hero-desc {
+            max-width: 640px;
+            font-size: 1rem;
+            line-height: 1.7;
+            opacity: 0.85;
+            margin-bottom: 2.5rem;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .btn-hero {
+            padding: 0.75rem 2rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: transform .15s, opacity .2s;
+        }
+        .btn-hero:hover { transform: translateY(-2px); opacity: .9; }
+        .btn-hero:active { transform: scale(0.97); }
+
+        .btn-hero--primary { background: #fff; color: #07195B; }
+        .btn-hero--secondary { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.5); }
+
+        /* Features */
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.25rem;
+            max-width: 860px;
+            width: 100%;
+            margin-top: 3rem;
+        }
+
+        .feature-item {
+            background: rgba(255,255,255,.1);
+            border: 1px solid rgba(255,255,255,.15);
+            border-radius: 10px;
+            padding: 1.25rem 1rem;
+            text-align: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .feature-icon { font-size: 1.8rem; margin-bottom: 0.5rem; }
+        .feature-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.25rem; }
+        .feature-desc { font-size: 0.78rem; opacity: 0.75; line-height: 1.5; }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 1.25rem 2rem;
+            font-size: 0.78rem;
+            opacity: 0.55;
+            border-top: 1px solid rgba(255,255,255,.1);
+        }
+
+        @media (max-width: 480px) {
+            nav { padding: 1rem; }
+            main { padding: 2rem 1rem; }
+            .hero-actions { flex-direction: column; align-items: center; }
+            .btn-hero { width: 100%; max-width: 260px; text-align: center; }
+        }
     </style>
-    <main class="px-3">
-      <h1>Sobre a plataforma</h1>
-      <p class="lead">Sistema de controlo de Abastecimento de Agua Interface amigável e relacionada. Deve apresentar o logótipo da Empresa proprietária da Fabrica. O sistema deve ter dois acessos (Admin e usuário geral), todos codificados. Deve armazenar: Dados do Cliente (Nome, morada, contacto), do contador (número e tipo), do tipo de pagamento (por consumo ou taxa média), da quantidade de água consumida e o custo por metro cúbico, no período em referência. Deve emitir um recibo que confirma o pagamento do valor pelo consumo de agua do Cliente.</p><br>
-      <p class="lead" style="font-weight: bolder; text-align: center;">While true: never_give_up();</p>
+</head>
+<body>
+    <nav>
+        <a href="home.html" class="nav-brand">
+            <img src="images/scada.png" alt="SCADA">
+            SCADA
+        </a>
+        <div class="nav-links">
+            <a href="login.php" class="nav-link">Login</a>
+            <a href="signup.php" class="nav-link nav-link--cta">Registar</a>
+        </div>
+    </nav>
+
+    <main>
+        <img src="images/scada.png" alt="SCADA" class="hero-logo">
+        <h1>SCADA</h1>
+        <p class="hero-tagline">Sistema de Controlo de Abastecimento de Água</p>
+        <p class="hero-desc">
+            Plataforma digital para gestão do consumo de água. Consulte o seu histórico, efectue pagamentos e descarregue recibos — tudo num só lugar.
+        </p>
+        <div class="hero-actions">
+            <a href="login.php" class="btn-hero btn-hero--primary">Entrar na plataforma</a>
+            <a href="signup.php" class="btn-hero btn-hero--secondary">Criar conta</a>
+        </div>
+
+        <div class="features">
+            <div class="feature-item">
+                <div class="feature-icon">📊</div>
+                <div class="feature-title">Acompanhamento</div>
+                <div class="feature-desc">Visualize o consumo mensal em gráficos detalhados</div>
+            </div>
+            <div class="feature-item">
+                <div class="feature-icon">💳</div>
+                <div class="feature-title">Pagamentos</div>
+                <div class="feature-desc">Pague via MPESA, EMOLA ou VISA Card</div>
+            </div>
+            <div class="feature-item">
+                <div class="feature-icon">🧾</div>
+                <div class="feature-title">Recibos PDF</div>
+                <div class="feature-desc">Descarregue recibos e relatórios em PDF</div>
+            </div>
+            <div class="feature-item">
+                <div class="feature-icon">🔒</div>
+                <div class="feature-title">Seguro</div>
+                <div class="feature-desc">Acesso protegido com autenticação segura</div>
+            </div>
+        </div>
     </main>
 
-    <footer class="mt-auto text-white-50">
-      <p>SCADA
-        &copy;<script>
-          var CurrentYear = new Date().getFullYear()
-          document.write(CurrentYear)
-      </script>
-      </p>
+    <footer>
+        <p>SCADA &copy; <script>document.write(new Date().getFullYear())</script> &mdash; Av. Scada, nº 1111 R/C, Maputo &mdash; info@scada.co.mz</p>
     </footer>
-  </div>
 </body>
 </html>

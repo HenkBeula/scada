@@ -1,279 +1,264 @@
-<!doctype html>
-<html lang="en">
-  <head>
+<?php
+require_once __DIR__ . '/php/session.php';
+require_once __DIR__ . '/php/session_timeout.php';
+
+$user_data = check_login();
+$user_id   = $user_data['user_id'];
+$user_name = htmlspecialchars($user_data['Nome'], ENT_QUOTES, 'UTF-8');
+
+$pdo = get_db();
+
+// Consumo mensal (últimos 12 registos)
+$stmt = $pdo->prepare(
+    'SELECT mes, quant_consumida, ano
+     FROM consumo_mensal
+     WHERE user_id = ?
+     ORDER BY ano DESC, FIELD(mes,"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec") ASC
+     LIMIT 12'
+);
+$stmt->execute([$user_id]);
+$consumo_rows = $stmt->fetchAll();
+
+// Pagamentos mais recentes
+$stmt2 = $pdo->prepare(
+    'SELECT r.pagamento, r.consumo, r.cash, r.contador, r.latest
+     FROM report r
+     JOIN consumo_mensal cm ON cm.user_id = ?
+     ORDER BY r.latest DESC
+     LIMIT 12'
+);
+$stmt2->execute([$user_id]);
+$payment_rows = $stmt2->fetchAll();
+
+// Totais resumo
+$total_consumo = array_sum(array_column($consumo_rows, 'quant_consumida'));
+$total_pago    = array_sum(array_column($payment_rows, 'cash'));
+$num_pagamentos = count($payment_rows);
+
+// Dados para o gráfico
+$chart_labels = array_column($consumo_rows, 'mes');
+$chart_data   = array_map(fn($r) => (float)$r['quant_consumida'], $consumo_rows);
+
+// Meses PT para tabela
+$meses_map = [
+    'Jan'=>'Janeiro','Feb'=>'Fevereiro','Mar'=>'Março','Apr'=>'Abril',
+    'May'=>'Maio','Jun'=>'Junho','Jul'=>'Julho','Aug'=>'Agosto',
+    'Sep'=>'Setembro','Oct'=>'Outubro','Nov'=>'Novembro','Dec'=>'Dezembro',
+];
+?>
+<!DOCTYPE html>
+<html lang="pt">
+<head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="">
-    <meta name="generator" content="Hugo 0.88.1">
-    <title>SCADA</title>
+    <title>SCADA - Dashboard</title>
+    <link rel="icon" href="images/scada.png">
+    <link rel="stylesheet" href="css/bootstrap.min.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
 
-    <!-- Bootstrap core CSS -->
-    <link href="css/bootstrap.min.css" rel="stylesheet">
-
-    <style>
-      .bd-placeholder-img {
-        font-size: 1.125em;
-        text-anchor: middle;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-        user-select: none;
-      }
-
-      @media (min-width: 768px) {
-        .bd-placeholder-img-lg {
-          font-size: 3.5rem;
-        }
-      }
-    </style>
-
-    <!-- Custom styles-->
-    <link href="css/dashboard.css" rel="stylesheet">
-  </head>
-  <body>
-    
-    <header class="navbar navbar-dark sticky-top bg-dark flex-md-nowrap p-0 shadow" style="background-color: #00488d !important;">
-      <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3" href="#" style="color: white; font-weight: bolder; font-size:large">SCADA</a>
-      <button class="navbar-toggler position-absolute d-md-none collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <input class="form-control form-control-dark w-100" type="text" placeholder="Search" aria-label="Search">
-      <div class="navbar-nav">
-        <div class="nav-item text-nowrap">
-          <a class="nav-link px-3" href="php/logout.php" style="color: azure;">Sign out</a>
-        </div>
-      </div>
-    </header>
-
-    <div class="container-fluid">
-      <div class="row">
-        <nav id="sidebarMenu" class="col-md-3 col-lg-2 d-md-block bg-light sidebar collapse">
-          <div class="position-sticky pt-3">
-            <ul class="nav flex-column">
-              <li class="nav-item">
-                <a class="nav-link active" aria-current="page" href="#">
-                  <span data-feather="home"></span>
-                  Estatisticas
-                </a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link" href="index_payment.html">
-                  <span data-feather="file"></span>
-                  Pagar agua
-                </a>
-              </li>
-
-            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
-              <span>Saved reports</span>
-              <a class="link-secondary" href="#" aria-label="Add a new report">
-                <span data-feather="plus-circle"></span>
-              </a>
-            </h6>
-            <ul class="nav flex-column mb-2">
-              <li class="nav-item">
-                <a class="nav-link" href="php/report.php" target="blank">
-                  <span data-feather="file-text"></span>
-                  Presente mês
-                </a>
-              </li>
-            </ul>
-          </div>
-        </nav>
-
-      <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
-      <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-        <h1 class="h2">Estatisticas</h1>
-        <div class="btn-toolbar mb-2 mb-md-0">
-          <div class="btn-group me-2">
-              <button type="button" class="btn btn-sm btn-outline-secondary">Share</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary">Export</button>
-        </div>
-      </div>
+<header class="topbar">
+    <a class="topbar-brand" href="dashboard.php">
+        <img src="images/scada.png" alt="SCADA" class="topbar-logo">
+        SCADA
+    </a>
+    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Menu">&#9776;</button>
+    <div class="topbar-user">
+        <span class="topbar-username"><?= $user_name ?></span>
+        <a href="php/logout.php" class="topbar-logout">Sair</a>
     </div>
+</header>
 
-    <?Php
-      require("php/session.php");
-      require("php/session_timeout.php");
-      require "php/config.php";
+<div class="layout">
+    <nav class="sidebar" id="sidebar">
+        <ul class="sidebar-nav">
+            <li class="sidebar-item active">
+                <a href="dashboard.php">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+                    Estatísticas
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="index_payment.php">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg>
+                    Pagar Água
+                </a>
+            </li>
+            <li class="sidebar-divider">Relatórios</li>
+            <li class="sidebar-item">
+                <a href="php/report.php" target="_blank">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    Consumo mensal (PDF)
+                </a>
+            </li>
+        </ul>
+    </nav>
 
-      //para retornar o id do utilizador
-      function user_id($con){
-        if(isset($_SESSION['user_id'])){
-          $id = $_SESSION['user_id'];
-          return $id;
-        }
-          return null;
-      }
-      $id=user_id($con);
-      if($stmt = $connection->query("SELECT DISTINCT consumo_mensal.mes, consumo_mensal.quant_consumida FROM consumo_mensal,cliente WHERE $id LIKE consumo_mensal.user_id limit 12")){
-        
-      //echo "No of records : ".$stmt->num_rows."<br>";
-      $php_data_array = Array(); // create PHP array
+    <main class="main-content">
 
+        <div class="page-header">
+            <h1>Estatísticas</h1>
+        </div>
 
-        while ($row = $stmt->fetch_row()) {
-          $php_data_array[] = $row; // Adding to array
-        }
-      }else{
-        echo $connection->error;
-      }
-      if($st = $connection->query("SELECT DISTINCT report.cash FROM report,consumo_mensal WHERE $id LIKE consumo_mensal.user_id limit 12")){
-        $data_array = Array(); // create PHP array
-          while ($rw = $st->fetch_row()) {
-            $data_array[] = $rw; // Adding to array
-          }
-      }else{
-          echo $connection->error;
-      }
-      if($sm = $connection->query("SELECT DISTINCT report.contador FROM report,consumo_mensal WHERE $id LIKE consumo_mensal.user_id limit 12")){
-        $data_ar = Array(); // create PHP array
-          while ($r = $sm->fetch_row()) {
-            $data_ar[] = $r; // Adding to array
-          }
-      }else{
-          echo $connection->error;
-      }
-      //Transfor PHP array to JavaScript two dimensional array 
-      echo "<script>
-        var my_ar = ".json_encode($data_ar)."
-      </script>";
-      //Transfor PHP array to JavaScript two dimensional array 
-      echo "<script>
-        var my_array = ".json_encode($data_array)."
-      </script>";
-      echo "<script>
-        var my_2d = ".json_encode($php_data_array)."
-      </script>";
-    ?>
+        <!-- Cartões de resumo -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon stat-icon--blue">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C6 8 4 12 4 15a8 8 0 0016 0c0-3-2-7-8-13z"/></svg>
+                </div>
+                <div class="stat-body">
+                    <p class="stat-label">Consumo total</p>
+                    <p class="stat-value"><?= number_format($total_consumo, 1) ?> m³</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-icon--green">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+                </div>
+                <div class="stat-body">
+                    <p class="stat-label">Total pago</p>
+                    <p class="stat-value"><?= number_format($total_pago, 2) ?> MZN</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-icon--orange">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                </div>
+                <div class="stat-body">
+                    <p class="stat-label">Pagamentos</p>
+                    <p class="stat-value"><?= $num_pagamentos ?></p>
+                </div>
+            </div>
+        </div>
 
-    <div id="chart_div"></div>
-    <br><br>
-  <div class="chart">
-    <script type="text/javascript" src="js/loader.js"></script>
-    <script type="text/javascript" >
-          google.charts.load('current', {packages: ['corechart', 'bar']});
-          google.charts.setOnLoadCallback(drawChart);
-          
-          function drawChart() {
+        <!-- Gráfico -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">Consumo mensal (m³)</h2>
+                <a href="index_payment.php" class="btn-sm">+ Novo pagamento</a>
+            </div>
+            <div class="chart-container">
+                <canvas id="consumoChart"></canvas>
+            </div>
+        </div>
 
-            // Create the data table.
-            var data = new google.visualization.DataTable();
-            data.addColumn('string', 'mes');
-            data.addColumn('number', 'Consumo');
-            for(i = 0; i < my_2d.length; i++)
-        data.addRow([my_2d[i][0], parseInt(my_2d[i][1])]);
-          var options = {
-              title: 'Consumo mensal',
-              hAxis: {title: '',  titleTextStyle: {color: '#333'}},
-              vAxis: {minValue: 0},
-          width:1100,
-          height:600,isStacked:false
-            };
+        <!-- Tabela de detalhe -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">Histórico de consumo</h2>
+                <a href="php/report.php" target="_blank" class="btn-sm">Exportar PDF</a>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Mês</th>
+                            <th>Ano</th>
+                            <th>Consumo (m³)</th>
+                            <th>Custo estimado (MZN)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($consumo_rows)): ?>
+                        <tr><td colspan="4" class="empty-state">Nenhum registo encontrado.</td></tr>
+                        <?php else: ?>
+                        <?php foreach ($consumo_rows as $row): ?>
+                        <tr>
+                            <td><?= $meses_map[$row['mes']] ?? htmlspecialchars($row['mes']) ?></td>
+                            <td><?= htmlspecialchars($row['ano']) ?></td>
+                            <td><?= number_format((float)$row['quant_consumida'], 2) ?></td>
+                            <td><?= number_format(calculate_water_cost((float)$row['quant_consumida']), 2) ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
 
-            var chart = new google.visualization.ColumnChart(document.getElementById('chart_div'));
-            chart.draw(data, options);
-          }
-    </script>
-  </div>
-      <h2>Detalhes</h2>
-      <div class="table-responsive">
-        <table class="table table-striped table-sm">
-          <thead>
-            <tr>
-              <th scope="col">Mes</th>
-              <th scope="col">Quantidade consumida (em m<sup>3</sup> )</th>
-              <th scope="col">Valor pago (MZN)</th>
-              <th scope="col">Numero do contador</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Janeiro</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[0][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[1],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[1],1))</script></td>
-            </tr>
-            <tr>
-              <td>Fevereiro</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[1][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[2],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[2],1))</script></td>
-            </tr>
-            <tr>
-              <td>Marco</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[2][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[3],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[3],1))</script></td>
-            </tr>
-            <tr>
-              <td>Abril</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[3][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[4],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[4],1))</script></td>
-            </tr>
-            <tr>
-              <td>Maio</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[4][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[5],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[5],1))</script></td>
-            </tr>
-            <tr>
-              <td>Junho</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[5][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[6],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[6],1))</script></td>
-            </tr>
-            <tr>
-              <td>Julho</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[6][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[7],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[7],1))</script></td>
-            </tr>
-            <tr>
-              <td>Agosto</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[7][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[8],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[8],1))</script></td>
-            </tr>
-            <tr>
-              <td>Setembro</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[8][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[9],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[9],1))</script></td>
-            </tr>
-            <tr>
-              <td>Outubro</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[9][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[10],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[10],1))</script></td>
-            </tr>
-            <tr>
-              <td>Novembro</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[10][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[11],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[11],1))</script></td>
-            </tr>
-            <tr>
-              <td>Dezembro</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_2d[11][1],1))</script></td>
-              <td><script type="text/javascript" >document.write(Math.round(my_array[12],1))</script> MT</td>
-              <td><script type="text/javascript" >document.write(Math.round(my_ar[12],1))</script></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+        <!-- Tabela de pagamentos -->
+        <?php if (!empty($payment_rows)): ?>
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">Últimos pagamentos</h2>
+                <a href="php/pay_report.php" target="_blank" class="btn-sm">Recibo PDF</a>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Método</th>
+                            <th>Consumo (m³)</th>
+                            <th>Valor (MZN)</th>
+                            <th>Contador</th>
+                            <th>Data</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($payment_rows as $p): ?>
+                        <tr>
+                            <td><span class="badge badge--<?= strtolower(str_replace(' ', '-', $p['pagamento'])) ?>"><?= htmlspecialchars($p['pagamento']) ?></span></td>
+                            <td><?= number_format((float)$p['consumo'], 2) ?></td>
+                            <td><?= number_format((float)$p['cash'], 2) ?></td>
+                            <td><?= htmlspecialchars($p['contador']) ?></td>
+                            <td><?= $p['latest'] ? date('d/m/Y', strtotime($p['latest'])) : '—' ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <?php endif; ?>
+
     </main>
-  </div>
 </div>
-  <script src="js/bootstrap.bundle.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/feather-icons@4.28.0/dist/feather.min.js" integrity="sha384-uO3SXW5IuS1ZpFPKugNNWqTZRRglnUJK6UAZ/gxOX80nxEkN9NcGZTftn6RzhGWE" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.4/dist/Chart.min.js" integrity="sha384-zNy6FEbO50N+Cg5wap8IKA4M/ZnLJgzc6w2NqACZaK0u0FXfOWRRJOnQtpZun8ha" crossorigin="anonymous"></script>
-  <script src="js/dashboard.js"></script>
-  </body>
+
+<script src="js/Chart.min.js"></script>
+<script>
+(function () {
+    const labels = <?= json_encode($chart_labels) ?>;
+    const data   = <?= json_encode($chart_data) ?>;
+
+    if (!labels.length) return;
+
+    const ctx = document.getElementById('consumoChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: 'Consumo (m³)',
+                data,
+                backgroundColor: 'rgba(0, 72, 141, 0.75)',
+                borderColor: '#00488d',
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: 'rgba(0,0,0,0.06)' },
+                    ticks: { font: { size: 12 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 12 } }
+                }
+            }
+        }
+    });
+
+    // Sidebar toggle
+    document.getElementById('sidebarToggle').addEventListener('click', () => {
+        document.getElementById('sidebar').classList.toggle('open');
+    });
+}());
+</script>
+</body>
 </html>
-
-
-
-
-
-

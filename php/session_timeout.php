@@ -1,10 +1,12 @@
 <?php
-if (isset($_SESSION['start']) && (time() - $_SESSION['start'] > 430)) {
-    session_unset(); 
-    session_destroy(); 
-    echo "Session destroyed";
-    header("Location: login.html");
-    die; 
+
+$timeout = 1800; // 30 minutos
+
+if (isset($_SESSION['last_activity']) && (time() - $_SESSION['last_activity'] > $timeout)) {
+    session_unset();
+    session_destroy();
+    header('Location: ../login.php');
+    exit;
 }
-$_SESSION['start'] = time();
-?>
+
+$_SESSION['last_activity'] = time();
