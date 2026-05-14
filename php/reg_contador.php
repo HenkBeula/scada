@@ -1,32 +1,38 @@
-<!DOCTYPE html>
-<html lang="pt">
-<body>
-<?php 
-session_start();
+<?php
 
-	include("connection.php");
-	include("functions.php");
+require_once __DIR__ . '/session.php';
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: ../dashboard.php');
+    exit;
+}
 
-	if($_SERVER['REQUEST_METHOD'] == "POST")
-	{
-		//something was posted
-		$contador = $_POST['counter'];
+if (!verify_csrf($_POST['csrf_token'] ?? '')) {
+    http_response_code(403);
+    exit('Requisição inválida.');
+}
 
-		if(!empty($contador))
-		{
-			//save to database
-			$query = "insert into conrtador (id) values ('$contador')";
+$user_id  = get_session_user_id();
+$contador = trim($_POST['counter'] ?? '');
 
-			mysqli_query($con, $query);
+if (!$user_id || empty($contador)) {
+    header('Location: ../dashboard.php?error=1');
+    exit;
+}
 
-			header("Location: ../pos_payment.html");
-			die;
-		}else
-		{
-			echo "Please enter some valid information!";
-		}
-	}
-?>
-</body>
-</html>
+$pdo = get_db();
+
+$casa = $pdo->prepare('SELECT id FROM casa WHERE idCliente = ? LIMIT 1');
+$casa->execute([$user_id]);
+$casa_row = $casa->fetch();
+
+if (!$casa_row) {
+    header('Location: ../dashboard.php?error=1');
+    exit;
+}
+
+$pdo->prepare('INSERT INTO contador (id, idCasa, tipo) VALUES (?, ?, ?)')
+    ->execute([$contador, $casa_row['id'], 'Domestico']);
+
+header('Location: ../dashboard.php?success=1');
+exit;

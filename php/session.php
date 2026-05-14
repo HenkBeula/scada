@@ -1,8 +1,14 @@
-<?php 
-session_start();
+<?php
 
-	include("connection.php");
-	include("functions.php");
+if (session_status() === PHP_SESSION_NONE) {
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Strict',
+    ]);
+    session_start();
+}
 
-	$user_data = check_login($con);
-?>
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/functions.php';

@@ -1,53 +1,87 @@
 <?php
-	require("session.php");
-	require("config.php");
-	include('database.php');
-	function user_id($con){//returns user_id
-		if(isset($_SESSION['user_id'])){
-			$id = $_SESSION['user_id'];
-			return $id;
-		}
-		return null;
-	}
 
-	function user_tel($con){//returns user_login(phone number)
-		if(isset($_SESSION['cliente_login'])){
-			$tel = $_SESSION['cliente_login'];
-			return $tel;
-		}
-		return null;
-	}
+require_once __DIR__ . '/session.php';
+require_once __DIR__ . '/session_timeout.php';
 
-	$tel=user_tel($con);
-	$id=user_id($con);
-	$database = new Database();
-	$result = $database->runQuery("SELECT DISTINCT cliente.cliente_login, report.pagamento, cliente.cliente_email, report.consumo, report.cash,report.id FROM report, cliente where 876983630 like cliente.cliente_login AND (select cliente.cliente_login from cliente where 466946 like cliente.user_id)  ORDER BY latest DESC limit 1
-	");
-	//$header = $database->runQuery("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE COLUMN_NAME IN('contacto', 'pagamento','consumo','cash', id) AND TABLE_SCHEMA = 'scada' AND TABLE_NAME = 'report'");
-	//$header = $database->runQuery("SELECT * FROM `casa`");
+$user_id = get_session_user_id();
+if (!$user_id) {
+    header('Location: ../login.php');
+    exit;
+}
 
-	require('../fpdf184/fpdf.php');
-	$pdf = new FPDF();
-	$pdf->AddPage($orientation='',$size='A3');
-	$pdf->Image('../images/scada.png',10,2,50);
-	$pdf->SetFont('Arial','B',12); 
-	$pdf->Cell(115,15,"","",0,1);
-	$pdf->Cell(20,20,"Impresso aos: ". date("d-m-Y h:i:sa"),0,1);
-	$pdf->SetFont('Arial','B',16);
-	$descrip = array("Contacot", "Metodo de pagamento", "Email", 'Consumo', 'valor pago', 'referencia');
+$pdo = get_db();
 
-	$pdf->Cell(60,80,"","",0,1);
-	$pdf->Cell(20,20,"Eu",0);
-	$pdf->SetFont('Arial','',16);
-	foreach($result as $row) {
-		$pdf->Ln();
-		foreach($row as $column){
-			$pdf->Cell(180,15,"e","",0,1);
-			$pdf->Cell(48,22,$column,0,1);
-		}
-	}
-	$pdf->Cell(60,30,"",0,1);
-	$pdf->Cell(60,30,"Tel: (+258) 21 111 222 \n   Fax: (+258) 21 333 444",0,1);
+$payment_id = $_SESSION['last_payment_id'] ?? null;
 
-	$pdf->Output();
-?>
+if ($payment_id) {
+    $stmt = $pdo->prepare(
+        'SELECT r.id, r.pagamento, r.consumo, r.cash, r.contacto, c.cliente_email
+         FROM report r
+         JOIN cliente c ON c.user_id = ?
+         WHERE r.id = ?
+         LIMIT 1'
+    );
+    $stmt->execute([$user_id, $payment_id]);
+} else {
+    $stmt = $pdo->prepare(
+        'SELECT r.id, r.pagamento, r.consumo, r.cash, r.contacto, c.cliente_email
+         FROM report r
+         JOIN consumo_mensal cm ON cm.user_id = ?
+         JOIN cliente c ON c.user_id = ?
+         ORDER BY r.latest DESC
+         LIMIT 1'
+    );
+    $stmt->execute([$user_id, $user_id]);
+}
+
+$result = $stmt->fetch();
+if (!$result) {
+    header('Location: ../dashboard.php');
+    exit;
+}
+
+date_default_timezone_set('Africa/Maputo');
+require '../fpdf184/fpdf.php';
+
+$pdf = new FPDF();
+$pdf->AddPage('', 'A4');
+$pdf->Image('../images/scada.png', 10, 2, 50);
+$pdf->SetFont('Arial', 'B', 16);
+$pdf->Cell(0, 20, '', 0, 1);
+$pdf->Cell(0, 10, 'Recibo de Pagamento', 0, 1, 'C');
+$pdf->SetFont('Arial', '', 10);
+$pdf->Cell(0, 6, 'Impresso aos: ' . date('d-m-Y H:i:s'), 0, 1, 'C');
+$pdf->Ln(6);
+
+$pdf->SetFont('Arial', 'B', 11);
+$pdf->SetFillColor(0, 72, 141);
+$pdf->SetTextColor(255, 255, 255);
+$pdf->Cell(190, 9, 'Detalhes do Pagamento', 1, 1, 'C', true);
+$pdf->SetTextColor(0, 0, 0);
+
+$fields = [
+    'Contacto'            => $result['contacto'],
+    'Metodo de Pagamento' => $result['pagamento'],
+    'Email'               => $result['cliente_email'] ?? 'N/A',
+    'Consumo (m3)'        => number_format((float)$result['consumo'], 2),
+    'Valor Pago (MZN)'    => number_format((float)$result['cash'], 2),
+    'Referencia'          => $result['id'],
+];
+
+$fill = false;
+$pdf->SetFont('Arial', '', 11);
+foreach ($fields as $label => $value) {
+    $pdf->SetFillColor(224, 235, 247);
+    $pdf->SetFont('Arial', 'B', 11);
+    $pdf->Cell(80, 10, $label . ':', 1, 0, 'L', $fill);
+    $pdf->SetFont('Arial', '', 11);
+    $pdf->Cell(110, 10, (string)$value, 1, 1, 'L', $fill);
+    $fill = !$fill;
+}
+
+$pdf->Ln(10);
+$pdf->SetFont('Arial', '', 10);
+$pdf->Cell(0, 6, 'Av. Scada, nr 1111 R/C Maputo - Mocambique  P.O. Box 007', 0, 1);
+$pdf->Cell(0, 6, 'Tel: (+258) 21 111 222   Fax: (+258) 21 333 444', 0, 1);
+
+$pdf->Output();

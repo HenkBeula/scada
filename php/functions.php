@@ -1,45 +1,46 @@
 <?php
 
-function check_login($con)
-{
-
-	if(isset($_SESSION['user_id']))
-	{
-
-		$id = $_SESSION['user_id'];
-		$query = "select * from clientes where user_id = '$id' limit 1";
-
-		$result = mysqli_query($con,$query);
-		if($result && mysqli_num_rows($result) > 0)
-		{
-			$user_data = mysqli_fetch_assoc($result);
-			return $user_data;
-		}
-	}else{
-		//redirect to login
-		header("Location: login.html");
-		die;
+function check_login(): array {
+    if (!isset($_SESSION['user_id'])) {
+        header('Location: ../login.php');
+        exit;
     }
-
+    $pdo  = get_db();
+    $stmt = $pdo->prepare('SELECT * FROM cliente WHERE user_id = ? LIMIT 1');
+    $stmt->execute([$_SESSION['user_id']]);
+    $user = $stmt->fetch();
+    if (!$user) {
+        session_unset();
+        session_destroy();
+        header('Location: ../login.php');
+        exit;
+    }
+    return $user;
 }
 
-function random_num($length)
-{
-
-	$text = "";
-	if($length < 4)
-	{
-		$length = 4;
-	}
-
-	$len = rand(3,$length);
-
-	for ($i=0; $i < $len; $i++) { 
-		# code...
-
-		$text .= rand(0,9);
-	}
-
-	return $text;
+function get_session_user_id(): ?string {
+    return $_SESSION['user_id'] ?? null;
 }
-?>
+
+function generate_id(int $bytes = 8): string {
+    return bin2hex(random_bytes($bytes));
+}
+
+function csrf_token(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function verify_csrf(string $token): bool {
+    return isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token);
+}
+
+function calculate_water_cost(float $m3): float {
+    return round($m3 * 12.4, 2);
+}
+
+function sanitize(string $value): string {
+    return htmlspecialchars(trim($value), ENT_QUOTES, 'UTF-8');
+}

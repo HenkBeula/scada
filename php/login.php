@@ -1,46 +1,37 @@
-<?php 
+<?php
 
-session_start();
+require_once __DIR__ . '/session.php';
 
-	include("connection.php");
-	include("functions.php");
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: ../login.php');
+    exit;
+}
 
+if (!verify_csrf($_POST['csrf_token'] ?? '')) {
+    http_response_code(403);
+    exit('Requisição inválida.');
+}
 
-	if($_SERVER['REQUEST_METHOD'] == "POST")
-	{
-		//something was posted
-		$contact = $_POST['contact'];
-		$passwords = $_POST['password'];
+$contact  = trim($_POST['contact'] ?? '');
+$password = $_POST['password'] ?? '';
 
-		if(!empty($contact) && !empty($passwords) && is_numeric($contact))
-		{
+if (empty($contact) || empty($password) || !ctype_digit($contact)) {
+    header('Location: ../login.php?error=1');
+    exit;
+}
 
-			//read from database
-			$query = "select * from cliente where cliente_login = '$contact' limit 1";
-			$result = mysqli_query($con, $query);
+$pdo  = get_db();
+$stmt = $pdo->prepare('SELECT user_id, cliente_pass FROM cliente WHERE cliente_login = ? LIMIT 1');
+$stmt->execute([$contact]);
+$user = $stmt->fetch();
 
-			if($result)
-			{
-				if($result && mysqli_num_rows($result) > 0)
-				{
+if ($user && password_verify($password, $user['cliente_pass'])) {
+    session_regenerate_id(true);
+    $_SESSION['user_id']       = $user['user_id'];
+    $_SESSION['last_activity'] = time();
+    header('Location: ../dashboard.php');
+    exit;
+}
 
-					$user_data = mysqli_fetch_assoc($result);
-					
-					if($user_data['cliente_pass'] == MD5($passwords))
-					{
-
-						$_SESSION['user_id'] = $user_data['user_id'];
-						header("Location: ../dashboard.php");
-						die;
-					}
-				}
-			}
-			
-			echo "wrong username or password!";
-		}else
-		{
-			echo "wrong username or password!";
-		}
-	}
-
-?>
+header('Location: ../login.php?error=1');
+exit;
